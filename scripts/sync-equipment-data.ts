@@ -197,6 +197,33 @@ function buildDataset(source: Record<string, SourceItem>): EquipmentItem[] {
     console.warn(`Skipped ${skippedUnknownSlot} equipable item(s) with an unrecognized slot value.`);
   }
 
+  return dedupeCosmeticVariants(items);
+}
+
+// items-complete.json's own `duplicate` flag only catches exact data-entry duplicates, not the
+// much larger case of genuinely separate item ids that are purely cosmetic recolors of each
+// other (e.g. "Rune kiteshield" alone has 17 ids for different heraldry devices, all with
+// byte-identical bonuses) — those would otherwise flood the gear picker's item search with
+// near-useless repeats of the same name. Collapse any group sharing the same name, slot, and
+// bonuses down to a single entry (keeping the lowest id, which is consistently the base/default
+// tradeable version rather than a quest/event-reward variant with a later id). Items that share a
+// name but genuinely differ in bonuses (e.g. barrows armor's degraded-charge states) are real,
+// distinct items and are deliberately left alone — only true stat-for-stat duplicates collapse.
+function dedupeCosmeticVariants(items: EquipmentItem[]): EquipmentItem[] {
+  const bestByKey = new Map<string, EquipmentItem>();
+  for (const item of items) {
+    const key = `${item.slot}|${item.name}|${item.isTwoHanded}|${JSON.stringify(item.bonuses)}`;
+    const existing = bestByKey.get(key);
+    if (!existing || item.id < existing.id) bestByKey.set(key, item);
+  }
+
+  const deduped = [...bestByKey.values()];
+  const removed = items.length - deduped.length;
+  if (removed > 0) {
+    console.log(`Collapsed ${removed} cosmetic/id-only duplicate(s) sharing a name, slot, and bonuses.`);
+  }
+  return deduped;
+
   items.sort((a, b) => a.id - b.id);
   return items;
 }
