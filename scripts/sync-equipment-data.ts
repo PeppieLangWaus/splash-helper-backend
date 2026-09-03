@@ -1,0 +1,236 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+/**
+ * Syncs a trimmed OSRS equipment dataset (item id, name, slot, combat bonuses) into
+ * data/equipment/equipment.json, for routes/equipment.ts to serve and the frontend's gear picker
+ * to compute bonuses/splash-safety entirely client-side.
+ *
+ * No item metadata like this exists anywhere else in this codebase or backend — routes/items.ts
+ * only maps a numeric item id to a rendered icon (see render-item-icons.ts), with no name, slot,
+ * or bonus data attached. Sourcing that from scratch (e.g. scraping the OSRS Wiki's Bucket query
+ * API directly) turned out to need a lot of custom machinery — pagination around a 5000-row cap,
+ * no working cross-bucket join, per-page dedupe — for data that already exists, maintained,
+ * elsewhere.
+ *
+ * Source: DayV-git/osrsreboxed-db's docs/items-complete.json, a single JSON (~37MB) keyed by
+ * item id, already joining item identity and equipment bonuses per record. This is a fork of
+ * 0xNeffarion/osrsreboxed-db (itself a fork of the now-archived osrsbox/osrsbox-db) — the
+ * "official" 0xNeffarion fork has gone stale (no push since 2025-01-07 despite its README still
+ * claiming weekly updates), while the DayV-git fork is the one actually being kept current. If
+ * this fork also goes quiet, check whether maintenance has moved again before re-pointing here.
+ *
+ * Usage:
+ *   npm run sync-equipment-data              # skips the download if the source hasn't changed
+ *   npm run sync-equipment-data -- --force    # re-download and re-sync regardless
+ */
+
+const GITHUB_REPO = 'DayV-git/osrsreboxed-db';
+const SOURCE_PATH = 'docs/items-complete.json';
+const SOURCE_URL = `https://raw.githubusercontent.com/${GITHUB_REPO}/master/${SOURCE_PATH}`;
+const LATEST_COMMIT_URL = `https://api.github.com/repos/${GITHUB_REPO}/commits?path=${SOURCE_PATH}&per_page=1`;
+
+const OUT_DIR = path.resolve(__dirname, '..', 'data', 'equipment');
+const OUT_FILE = path.join(OUT_DIR, 'equipment.json');
+const VERSION_FILE = path.join(OUT_DIR, 'source-version.txt');
+
+const forceArg = process.argv.includes('--force');
+
+type EquipmentSlot =
+  | 'head'
+  | 'cape'
+  | 'neck'
+  | 'weapon'
+  | 'body'
+  | 'shield'
+  | 'legs'
+  | 'hands'
+  | 'feet'
+  | 'ring'
+  | 'ammo';
+
+const KNOWN_SLOTS: ReadonlySet<string> = new Set<EquipmentSlot>([
+  'head',
+  'cape',
+  'neck',
+  'weapon',
+  'body',
+  'shield',
+  'legs',
+  'hands',
+  'feet',
+  'ring',
+  'ammo',
+]);
+
+interface EquipmentItem {
+  id: number;
+  name: string;
+  slot: EquipmentSlot;
+  isTwoHanded: boolean;
+  bonuses: {
+    stabAttack: number;
+    slashAttack: number;
+    crushAttack: number;
+    rangeAttack: number;
+    magicAttack: number;
+    stabDefence: number;
+    slashDefence: number;
+    crushDefence: number;
+    rangeDefence: number;
+    magicDefence: number;
+    strength: number;
+    rangedStrength: number;
+    prayer: number;
+    magicDamage: number;
+  };
+}
+
+// Only the fields we actually read from each source record — items-complete.json entries carry
+// many more (examine text, release date, a base64 icon, ...) that we deliberately don't keep.
+interface SourceItem {
+  id: number;
+  name: string;
+  equipable_by_player?: boolean;
+  duplicate?: boolean;
+  placeholder?: boolean;
+  equipment?: {
+    attack_stab: number;
+    attack_slash: number;
+    attack_crush: number;
+    attack_magic: number;
+    attack_ranged: number;
+    defence_stab: number;
+    defence_slash: number;
+    defence_crush: number;
+    defence_magic: number;
+    defence_ranged: number;
+    melee_strength: number;
+    ranged_strength: number;
+    magic_damage: number;
+    prayer: number;
+    slot: string;
+  };
+}
+
+async function resolveLatestCommitSha(): Promise<string> {
+  const response = await fetch(LATEST_COMMIT_URL, {
+    headers: { 'User-Agent': 'ardy-host-sync-equipment-data' },
+  });
+  if (!response.ok) {
+    throw new Error(`GitHub API returned ${response.status} for ${LATEST_COMMIT_URL}`);
+  }
+  const commits: Array<{ sha: string }> = await response.json();
+  if (!commits[0]?.sha) {
+    throw new Error(`No commits found for ${SOURCE_PATH} in ${GITHUB_REPO}`);
+  }
+  return commits[0].sha;
+}
+
+function readStoredVersion(): string | null {
+  if (!existsSync(VERSION_FILE)) return null;
+  return readFileSync(VERSION_FILE, 'utf8').trim() || null;
+}
+
+async function downloadSource(): Promise<Record<string, SourceItem>> {
+  console.log(`Downloading ${SOURCE_URL} (~37MB)...`);
+  const response = await fetch(SOURCE_URL);
+  if (!response.ok) {
+    throw new Error(`Failed to download items-complete.json: ${response.status}`);
+  }
+  return (await response.json()) as Record<string, SourceItem>;
+}
+
+// items-complete.json marks two-handed weapons with equipment_slot '2h' (confirmed against a
+// live sample during planning) — also tolerating 'weapon2h' in case that naming shifts between
+// snapshots, since either way it means the same thing: weapon slot, shield slot blocked.
+function mapSlot(rawSlot: string): { slot: EquipmentSlot; isTwoHanded: boolean } | null {
+  if (rawSlot === '2h' || rawSlot === 'weapon2h') {
+    return { slot: 'weapon', isTwoHanded: true };
+  }
+  if (KNOWN_SLOTS.has(rawSlot)) {
+    return { slot: rawSlot as EquipmentSlot, isTwoHanded: false };
+  }
+  return null;
+}
+
+function buildDataset(source: Record<string, SourceItem>): EquipmentItem[] {
+  const items: EquipmentItem[] = [];
+  let skippedUnknownSlot = 0;
+
+  for (const raw of Object.values(source)) {
+    if (!raw.equipable_by_player || !raw.equipment) continue;
+    if (raw.duplicate || raw.placeholder) continue;
+    if (!Number.isInteger(raw.id)) continue;
+
+    const mapped = mapSlot(raw.equipment.slot);
+    if (!mapped) {
+      skippedUnknownSlot += 1;
+      continue;
+    }
+
+    items.push({
+      id: raw.id,
+      name: raw.name,
+      slot: mapped.slot,
+      isTwoHanded: mapped.isTwoHanded,
+      bonuses: {
+        stabAttack: raw.equipment.attack_stab,
+        slashAttack: raw.equipment.attack_slash,
+        crushAttack: raw.equipment.attack_crush,
+        rangeAttack: raw.equipment.attack_ranged,
+        magicAttack: raw.equipment.attack_magic,
+        stabDefence: raw.equipment.defence_stab,
+        slashDefence: raw.equipment.defence_slash,
+        crushDefence: raw.equipment.defence_crush,
+        rangeDefence: raw.equipment.defence_ranged,
+        magicDefence: raw.equipment.defence_magic,
+        strength: raw.equipment.melee_strength,
+        rangedStrength: raw.equipment.ranged_strength,
+        prayer: raw.equipment.prayer,
+        magicDamage: raw.equipment.magic_damage,
+      },
+    });
+  }
+
+  if (skippedUnknownSlot > 0) {
+    console.warn(`Skipped ${skippedUnknownSlot} equipable item(s) with an unrecognized slot value.`);
+  }
+
+  items.sort((a, b) => a.id - b.id);
+  return items;
+}
+
+async function main(): Promise<void> {
+  console.log('Checking latest commit for items-complete.json on GitHub...');
+  const latestSha = await resolveLatestCommitSha();
+  const storedSha = readStoredVersion();
+
+  if (!forceArg && storedSha === latestSha) {
+    console.log(`Source unchanged since last sync (commit ${latestSha.slice(0, 12)}) — skipping download.`);
+    return;
+  }
+
+  console.log(
+    storedSha === null
+      ? 'No previous sync recorded — syncing from scratch.'
+      : `Source changed since last sync (${storedSha.slice(0, 12)} -> ${latestSha.slice(0, 12)}) — re-syncing.`,
+  );
+
+  const source = await downloadSource();
+  const items = buildDataset(source);
+  if (items.length === 0) {
+    throw new Error('No equipable items found in the downloaded dataset — refusing to write an empty file.');
+  }
+
+  mkdirSync(OUT_DIR, { recursive: true });
+  writeFileSync(OUT_FILE, JSON.stringify({ items, sourceVersion: latestSha }, null, 2));
+  writeFileSync(VERSION_FILE, latestSha);
+
+  console.log(`Wrote ${items.length} equipment items to ${OUT_FILE}`);
+}
+
+main().catch((error) => {
+  console.error('Error:', error);
+  process.exitCode = 1;
+});

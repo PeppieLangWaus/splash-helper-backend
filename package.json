@@ -10,7 +10,8 @@
     "dev:local": "ts-node-dev --respawn --transpile-only src/devtools/localServer.ts",
     "test": "jest --forceExit --detectOpenHandles",
     "test:watch": "jest --watch --forceExit --detectOpenHandles",
-    "render-item-icons": "tsx scripts/render-item-icons.ts"
+    "render-item-icons": "tsx scripts/render-item-icons.ts",
+    "sync-equipment-data": "tsx scripts/sync-equipment-data.ts"
   },
   "jest": {
     "preset": "ts-jest",

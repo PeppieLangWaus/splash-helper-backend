@@ -141,7 +141,18 @@ vite.config.ts.timestamp-*
 test-data
 db.json
 .devdata/
-data/
+# `data/*` (not `data/`) deliberately, so the negation below can still work: once a directory
+# itself is excluded (a bare `data/`), git prunes traversal into it entirely and no negation
+# underneath can re-include anything — excluding each top-level entry individually instead keeps
+# `data/` itself traversable so `!data/equipment/` actually takes effect.
+data/*
+
+# data/equipment/ (npm run sync-equipment-data) is the one exception to data/ being gitignored:
+# it's a single small, diffable, human-reviewable JSON dataset (unlike data/item-icons/'s ~4000
+# binary PNGs, which are rendered at Docker build time instead) — committing it lets a PR
+# reviewer see exactly what changed after a game update, and keeps local dev working without a
+# sync step.
+!data/equipment/
 
 # Gradle build/work output for scripts/item-icons (npm run render-item-icons) — the rendered
 # data/item-icons/*.png it produces is committed, this scratch output isn't.

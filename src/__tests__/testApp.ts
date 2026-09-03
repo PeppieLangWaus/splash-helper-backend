@@ -13,6 +13,8 @@ import communityBotRouter from '../routes/communityBot';
 import chatChannelsRouter from '../routes/chatChannels';
 import chatRelayRouter from '../routes/chatRelay';
 import itemsRouter from '../routes/items';
+import equipmentRouter from '../routes/equipment';
+import gearLoadoutsRouter from '../routes/gearLoadouts';
 import { notFoundLogger, invalidBodyLogger } from '../middleware/invalidRequestLogger';
 
 export function createTestApp() {
@@ -36,6 +38,8 @@ export function createTestApp() {
   app.use('/api/chat-channels', chatChannelsRouter);
   app.use('/api/chat-relay', chatRelayRouter);
   app.use('/api/items', itemsRouter);
+  app.use('/api/equipment', equipmentRouter);
+  app.use('/api/gear-loadouts', gearLoadoutsRouter);
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
   app.use(notFoundLogger);
   app.use(invalidBodyLogger);
