@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-10-19
+### Added
+- Add `GET /items/prices` for current Grand Exchange prices, backed by a cached snapshot of the OSRS Wiki's real-time prices API (refreshed at most once a minute) — used by the gear picker to total a loadout's cost.
+
 ## [1.2.0] - 2026-09-02
 ### Added
 - Log requests the API rejected outright (unmatched routes, malformed/oversized JSON bodies) as a structured JSON line on stdout, with method, path, client IP, and sanitized headers/body -- so exploit-scanner traffic shows up in Axiom (via Coolify's log drain) instead of silently 404ing with no trace. Caps how many lines a single IP can generate per minute so one aggressive scanner can't flood the logs.

@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { existsSync } from 'fs';
 import path from 'path';
+import { getItemPrices } from '../services/gePrices';
 
 const router = Router();
 
@@ -8,6 +9,41 @@ const router = Router();
 // (scripts/item-icons) reads a real OSRS cache and produces one {itemId}.png per named item,
 // copied here and committed. See scripts/item-icons/README.md for what that pipeline does and why.
 const ICONS_DIR = path.join(__dirname, '..', '..', 'data', 'item-icons');
+
+// Comfortably above what any real gear loadout (11 slots) would ever need, just guards against
+// abuse of the query param.
+const MAX_PRICE_IDS = 50;
+
+/**
+ * GET /items/prices?ids=1,2,3
+ * Public (no auth) — current Grand Exchange prices for a small set of item ids, used by the gear
+ * picker to total a loadout's cost. Backed by services/gePrices.ts's own cached OSRS Wiki
+ * snapshot, so this never calls out to the Wiki per-request.
+ */
+router.get('/prices', async (req: Request, res: Response): Promise<void> => {
+  const raw = req.query.ids;
+  if (typeof raw !== 'string' || raw.trim() === '') {
+    res.status(400).json({ error: 'ids query param is required' });
+    return;
+  }
+
+  const parts = raw.split(',').map((part) => part.trim()).filter(Boolean);
+  if (parts.length === 0 || parts.length > MAX_PRICE_IDS) {
+    res.status(400).json({ error: `ids must contain between 1 and ${MAX_PRICE_IDS} item ids` });
+    return;
+  }
+  if (!parts.every((part) => /^\d+$/.test(part))) {
+    res.status(400).json({ error: 'ids must be a comma-separated list of numeric item ids' });
+    return;
+  }
+
+  const ids = [...new Set(parts.map(Number))];
+  const prices = await getItemPrices(ids);
+  // Matches services/gePrices.ts's own refresh interval — no point telling clients to hold a
+  // response longer than the data behind it is guaranteed fresh for.
+  res.set('Cache-Control', 'public, max-age=60');
+  res.json({ prices });
+});
 
 /**
  * GET /items/:id/icon
