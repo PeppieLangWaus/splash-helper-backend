@@ -55,3 +55,16 @@ describe('GET /api/items/:id/icon', () => {
     expect(res.body).toEqual({ error: 'invalid item id' });
   });
 });
+
+// data/equipment/items.json is committed alongside equipment.json (see .gitignore), so this
+// asserts against the real synced list.
+describe('GET /api/items', () => {
+  it('serves the synced item list', async () => {
+    const res = await request(app).get('/api/items');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/^application\/json/);
+    expect(res.headers['cache-control']).toBe('public, max-age=3600');
+    expect(res.body.items.length).toBeGreaterThan(1000);
+    expect(res.body.items).toContainEqual({ id: 385, name: 'Shark' });
+  });
+});

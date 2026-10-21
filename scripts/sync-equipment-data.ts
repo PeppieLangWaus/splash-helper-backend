@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 /**
@@ -20,6 +20,9 @@ import path from 'node:path';
  * claiming weekly updates), while the DayV-git fork is the one actually being kept current. If
  * this fork also goes quiet, check whether maintenance has moved again before re-pointing here.
  *
+ * Also writes data/equipment/items.json, a slimmer id+name list of every item (not just
+ * equipable ones), served by routes/items.ts's GET /items for the gear picker's inventory mode.
+ *
  * Usage:
  *   npm run sync-equipment-data              # skips the download if the source hasn't changed
  *   npm run sync-equipment-data -- --force    # re-download and re-sync regardless
@@ -32,6 +35,8 @@ const LATEST_COMMIT_URL = `https://api.github.com/repos/${GITHUB_REPO}/commits?p
 
 const OUT_DIR = path.resolve(__dirname, '..', 'data', 'equipment');
 const OUT_FILE = path.join(OUT_DIR, 'equipment.json');
+const ITEM_LIST_FILE = path.join(OUT_DIR, 'items.json');
+const ICONS_DIR = path.resolve(__dirname, '..', 'data', 'item-icons');
 const VERSION_FILE = path.join(OUT_DIR, 'source-version.txt');
 
 const forceArg = process.argv.includes('--force');
@@ -94,6 +99,7 @@ interface SourceItem {
   equipable_by_player?: boolean;
   duplicate?: boolean;
   placeholder?: boolean;
+  noted?: boolean;
   equipment?: {
     attack_stab: number;
     attack_slash: number;
@@ -228,12 +234,39 @@ function dedupeCosmeticVariants(items: EquipmentItem[]): EquipmentItem[] {
   return items;
 }
 
+interface ListedItem {
+  id: number;
+  name: string;
+}
+
+// Every named, real (non-noted, non-placeholder) item, for the gear picker's inventory mode —
+// which, unlike the equipment slots, can hold anything (food, runes, potions, tools...). Only id
+// and name are kept; the picker has no use for anything else. Items sharing a name collapse to the
+// lowest id, same reasoning as dedupeCosmeticVariants above. When data/item-icons/ is populated
+// (it isn't in a fresh checkout — see render-item-icons.ts) items without a rendered icon are
+// dropped too, so every listed item can actually be drawn.
+function buildItemList(source: Record<string, SourceItem>): ListedItem[] {
+  const hasLocalIcons = existsSync(ICONS_DIR) && readdirSync(ICONS_DIR).length > 0;
+  const lowestIdByName = new Map<string, ListedItem>();
+
+  for (const raw of Object.values(source)) {
+    if (raw.duplicate || raw.placeholder || raw.noted) continue;
+    if (!Number.isInteger(raw.id) || !raw.name || raw.name === 'null') continue;
+    if (hasLocalIcons && !existsSync(path.join(ICONS_DIR, `${raw.id}.png`))) continue;
+
+    const existing = lowestIdByName.get(raw.name);
+    if (!existing || raw.id < existing.id) lowestIdByName.set(raw.name, { id: raw.id, name: raw.name });
+  }
+
+  return [...lowestIdByName.values()].sort((a, b) => a.id - b.id);
+}
+
 async function main(): Promise<void> {
   console.log('Checking latest commit for items-complete.json on GitHub...');
   const latestSha = await resolveLatestCommitSha();
   const storedSha = readStoredVersion();
 
-  if (!forceArg && storedSha === latestSha) {
+  if (!forceArg && storedSha === latestSha && existsSync(ITEM_LIST_FILE)) {
     console.log(`Source unchanged since last sync (commit ${latestSha.slice(0, 12)}) — skipping download.`);
     return;
   }
@@ -255,6 +288,10 @@ async function main(): Promise<void> {
   writeFileSync(VERSION_FILE, latestSha);
 
   console.log(`Wrote ${items.length} equipment items to ${OUT_FILE}`);
+
+  const itemList = buildItemList(source);
+  writeFileSync(ITEM_LIST_FILE, JSON.stringify({ items: itemList, sourceVersion: latestSha }));
+  console.log(`Wrote ${itemList.length} items to ${ITEM_LIST_FILE}`);
 }
 
 main().catch((error) => {

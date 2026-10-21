@@ -10,9 +10,29 @@ const router = Router();
 // copied here and committed. See scripts/item-icons/README.md for what that pipeline does and why.
 const ICONS_DIR = path.join(__dirname, '..', '..', 'data', 'item-icons');
 
+// Populated by `npm run sync-equipment-data` alongside equipment.json — see that script.
+const ITEM_LIST_PATH = path.join(__dirname, '..', '..', 'data', 'equipment', 'items.json');
+
 // Comfortably above what any real gear loadout (11 slots) would ever need, just guards against
 // abuse of the query param.
 const MAX_PRICE_IDS = 50;
+
+/**
+ * GET /items
+ * Public (no auth) — every item's id and name ({ items, sourceVersion }), for the gear picker's
+ * inventory mode, where unlike equipment slots any item can be placed. Same caching reasoning as
+ * routes/equipment.ts.
+ */
+router.get('/', (_req: Request, res: Response): void => {
+  if (!existsSync(ITEM_LIST_PATH)) {
+    res.status(503).json({ error: 'Item list not synced yet' });
+    return;
+  }
+
+  res.set('Cache-Control', 'public, max-age=3600');
+  res.type('json');
+  res.sendFile(ITEM_LIST_PATH);
+});
 
 /**
  * GET /items/prices?ids=1,2,3
