@@ -8,19 +8,23 @@ import { User } from '../models/User';
 const SLOT_KEYS = ['head', 'cape', 'neck', 'weapon', 'body', 'shield', 'legs', 'hands', 'feet', 'ring', 'ammo'] as const;
 type SlotKey = (typeof SLOT_KEYS)[number];
 
+const INVENTORY_SLOT_COUNT = 28;
+
 const SLUG_RE = /^[A-Za-z0-9_-]{8}$/;
 
 /**
- * Validates a request body's `name`/`slots` fields, rejecting anything that doesn't match the
+ * Validates a request body's `name`/`slots`/`inventory` fields, rejecting anything that doesn't match the
  * expected shape exactly rather than coercing or dropping bad input silently. This is the main
  * defense against both abusive anonymous payloads and NoSQL operator-injection attempts (an
  * object like `{ "$ne": null }` fails these `typeof`/`Number.isInteger` checks and is rejected
  * with a 400 well before it could reach a Mongoose query or `.save()` call) — every field that
  * ends up on the document is rebuilt field-by-field here, never assigned from the raw body.
  */
-function parseLoadoutBody(body: unknown): { name?: string; slots?: IGearLoadoutSlots } | null {
+function parseLoadoutBody(
+  body: unknown,
+): { name?: string; slots?: IGearLoadoutSlots; inventory?: (number | null)[] } | null {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
-  const { name, slots } = body as { name?: unknown; slots?: unknown };
+  const { name, slots, inventory } = body as { name?: unknown; slots?: unknown; inventory?: unknown };
 
   let parsedName: string | undefined;
   if (name !== undefined) {
@@ -46,7 +50,17 @@ function parseLoadoutBody(body: unknown): { name?: string; slots?: IGearLoadoutS
     }
   }
 
-  return { name: parsedName, slots: parsedSlots };
+  let parsedInventory: (number | null)[] | undefined;
+  if (inventory !== undefined) {
+    if (!Array.isArray(inventory) || inventory.length !== INVENTORY_SLOT_COUNT) return null;
+    parsedInventory = [];
+    for (const itemId of inventory) {
+      if (itemId !== null && (!Number.isInteger(itemId) || (itemId as number) <= 0)) return null;
+      parsedInventory.push(itemId as number | null);
+    }
+  }
+
+  return { name: parsedName, slots: parsedSlots, inventory: parsedInventory };
 }
 
 async function generateUniqueSlug(): Promise<string> {
@@ -62,7 +76,7 @@ const router = Router();
 
 /**
  * POST /gear-loadouts
- * Authenticated — creates a new loadout owned by the requester. Body: { name?, slots? }.
+ * Authenticated — creates a new loadout owned by the requester. Body: { name?, slots?, inventory? }.
  */
 router.post('/', requireAuth, async (req: Request, res: Response): Promise<void> => {
   const parsed = parseLoadoutBody(req.body);
@@ -84,6 +98,7 @@ router.post('/', requireAuth, async (req: Request, res: Response): Promise<void>
     username: user.username,
     name: parsed.name,
     slots: parsed.slots ?? {},
+    inventory: parsed.inventory,
   });
 
   res.status(201).json({ loadout });
@@ -109,7 +124,7 @@ const shareLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20 });
 /**
  * POST /gear-loadouts/share
  * Public, rate-limited (20 / 15min / IP) — creates an ownerless loadout for anonymous sharing.
- * Body: { name?, slots? }, same validation as the authenticated create. Returns only the slug;
+ * Body: { name?, slots?, inventory? }, same validation as the authenticated create. Returns only the slug;
  * an anonymous creator has no credential beyond it (same trust model as an unlisted paste), and
  * there is no way to edit or delete an anonymous share afterward — an accepted, intentional
  * scope limit, not an oversight.
@@ -122,7 +137,7 @@ router.post('/share', shareLimiter, async (req: Request, res: Response): Promise
   }
 
   const slug = await generateUniqueSlug();
-  await GearLoadout.create({ slug, name: parsed.name, slots: parsed.slots ?? {} });
+  await GearLoadout.create({ slug, name: parsed.name, slots: parsed.slots ?? {}, inventory: parsed.inventory });
 
   res.status(201).json({ slug });
 });
@@ -149,7 +164,7 @@ router.get('/:slug', async (req: Request, res: Response): Promise<void> => {
 
 /**
  * PUT /gear-loadouts/:slug
- * Authenticated — updates a loadout the requester owns. Body: { name?, slots? }. `slots`, if
+ * Authenticated — updates a loadout the requester owns. Body: { name?, slots?, inventory? }. `slots`, if
  * provided, replaces the stored slots wholesale rather than merging per-key — the frontend
  * always holds and resends its complete current state, so a partial-merge semantic would just
  * be surprising here (e.g. it would offer no way to clear a slot).
@@ -180,6 +195,7 @@ router.put('/:slug', requireAuth, async (req: Request, res: Response): Promise<v
 
   if (parsed.name !== undefined) loadout.name = parsed.name;
   if (parsed.slots !== undefined) loadout.slots = parsed.slots;
+  if (parsed.inventory !== undefined) loadout.inventory = parsed.inventory;
   await loadout.save();
 
   res.json({ loadout });

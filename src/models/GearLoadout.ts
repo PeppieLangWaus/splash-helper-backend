@@ -24,6 +24,9 @@ export interface IGearLoadout extends Document {
   username?: string;
   name?: string;
   slots: IGearLoadoutSlots;
+  /** Fixed-length list of inventory slots, `null` for an empty one. Absent on loadouts saved
+   *  before inventories were stored. */
+  inventory?: (number | null)[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -52,6 +55,7 @@ const GearLoadoutSchema = new Schema<IGearLoadout>(
     username: { type: String },
     name: { type: String, trim: true, maxlength: 100 },
     slots: { type: GearLoadoutSlotsSchema, required: true, default: {} },
+    inventory: { type: [Number], default: undefined },
   },
   { timestamps: true },
 );

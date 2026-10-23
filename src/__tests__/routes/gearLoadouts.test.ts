@@ -105,6 +105,54 @@ describe('GET /api/gear-loadouts/mine', () => {
   });
 });
 
+describe('gear loadout inventory', () => {
+  const inventory = [4151, null, ...Array.from({ length: 26 }, () => null)];
+
+  it('stores and serves an inventory with empty slots', async () => {
+    await createUser('alice');
+    const create = await request(app)
+      .post('/api/gear-loadouts')
+      .set('Authorization', `Bearer ${makeToken('alice')}`)
+      .send({ slots: { neck: 12002 }, inventory });
+    expect(create.status).toBe(201);
+
+    const res = await request(app).get(`/api/gear-loadouts/${create.body.loadout.slug}`);
+    expect(res.body.loadout.inventory).toEqual(inventory);
+  });
+
+  it('stores an inventory on an anonymous share', async () => {
+    const share = await request(app).post('/api/gear-loadouts/share').send({ inventory });
+    expect(share.status).toBe(201);
+
+    const res = await request(app).get(`/api/gear-loadouts/${share.body.slug}`);
+    expect(res.body.loadout.inventory).toEqual(inventory);
+  });
+
+  it('replaces the inventory on update', async () => {
+    await createUser('alice');
+    const auth = { Authorization: `Bearer ${makeToken('alice')}` };
+    const create = await request(app).post('/api/gear-loadouts').set(auth).send({ inventory });
+    const nextInventory = [995, ...inventory.slice(1)];
+
+    const res = await request(app)
+      .put(`/api/gear-loadouts/${create.body.loadout.slug}`)
+      .set(auth)
+      .send({ inventory: nextInventory });
+    expect(res.status).toBe(200);
+    expect(res.body.loadout.inventory).toEqual(nextInventory);
+  });
+
+  it.each([
+    ['wrong length', [1, 2, 3]],
+    ['non-integer entry', [...inventory.slice(1), 'sword']],
+    ['non-positive entry', [...inventory.slice(1), 0]],
+    ['non-array', { $ne: null }],
+  ])('400s on an inventory with %s', async (_label, badInventory) => {
+    const res = await request(app).post('/api/gear-loadouts/share').send({ inventory: badInventory });
+    expect(res.status).toBe(400);
+  });
+});
+
 describe('GET /api/gear-loadouts/:slug', () => {
   it('404s for an unknown slug', async () => {
     const res = await request(app).get('/api/gear-loadouts/aaaaaaaa');
