@@ -100,6 +100,7 @@ interface SourceItem {
   duplicate?: boolean;
   placeholder?: boolean;
   noted?: boolean;
+  stackable?: boolean;
   equipment?: {
     attack_stab: number;
     attack_slash: number;
@@ -237,11 +238,13 @@ function dedupeCosmeticVariants(items: EquipmentItem[]): EquipmentItem[] {
 interface ListedItem {
   id: number;
   name: string;
+  stackable?: true;
 }
 
 // Every named, real (non-noted, non-placeholder) item, for the gear picker's inventory mode —
 // which, unlike the equipment slots, can hold anything (food, runes, potions, tools...). Only id
-// and name are kept; the picker has no use for anything else. Items sharing a name collapse to the
+// and name are kept, plus `stackable` (only written when true) so the picker knows which items
+// carry a quantity; the picker has no use for anything else. Items sharing a name collapse to the
 // lowest id, same reasoning as dedupeCosmeticVariants above. When data/item-icons/ is populated
 // (it isn't in a fresh checkout — see render-item-icons.ts) items without a rendered icon are
 // dropped too, so every listed item can actually be drawn.
@@ -255,7 +258,7 @@ function buildItemList(source: Record<string, SourceItem>): ListedItem[] {
     if (hasLocalIcons && !existsSync(path.join(ICONS_DIR, `${raw.id}.png`))) continue;
 
     const existing = lowestIdByName.get(raw.name);
-    if (!existing || raw.id < existing.id) lowestIdByName.set(raw.name, { id: raw.id, name: raw.name });
+    if (!existing || raw.id < existing.id) lowestIdByName.set(raw.name, raw.stackable ? { id: raw.id, name: raw.name, stackable: true } : { id: raw.id, name: raw.name });
   }
 
   return [...lowestIdByName.values()].sort((a, b) => a.id - b.id);
