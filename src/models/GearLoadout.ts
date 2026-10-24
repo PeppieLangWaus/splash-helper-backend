@@ -27,6 +27,9 @@ export interface IGearLoadout extends Document {
   /** Fixed-length list of inventory slots, `null` for an empty one. Absent on loadouts saved
    *  before inventories were stored. */
   inventory?: (number | null)[];
+  /** Parallel to `inventory`: the stack size in each slot (1 for empty and non-stackable slots).
+   *  Absent on loadouts saved before quantities were stored, which read as 1 everywhere. */
+  inventoryQuantities?: number[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -56,6 +59,7 @@ const GearLoadoutSchema = new Schema<IGearLoadout>(
     name: { type: String, trim: true, maxlength: 100 },
     slots: { type: GearLoadoutSlotsSchema, required: true, default: {} },
     inventory: { type: [Number], default: undefined },
+    inventoryQuantities: { type: [Number], default: undefined },
   },
   { timestamps: true },
 );

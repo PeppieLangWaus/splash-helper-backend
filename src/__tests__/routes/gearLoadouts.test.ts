@@ -153,6 +153,46 @@ describe('gear loadout inventory', () => {
   });
 });
 
+describe('gear loadout inventory quantities', () => {
+  const inventory = [995, 4151, ...Array.from({ length: 26 }, () => null)];
+  const inventoryQuantities = [25_000_000, ...Array.from({ length: 27 }, () => 1)];
+
+  it('stores and serves per-slot quantities', async () => {
+    const share = await request(app).post('/api/gear-loadouts/share').send({ inventory, inventoryQuantities });
+    expect(share.status).toBe(201);
+
+    const res = await request(app).get(`/api/gear-loadouts/${share.body.slug}`);
+    expect(res.body.loadout.inventoryQuantities).toEqual(inventoryQuantities);
+  });
+
+  it('replaces the quantities on update', async () => {
+    await createUser('alice');
+    const auth = { Authorization: `Bearer ${makeToken('alice')}` };
+    const create = await request(app).post('/api/gear-loadouts').set(auth).send({ inventory, inventoryQuantities });
+    const nextQuantities = [100, ...inventoryQuantities.slice(1)];
+
+    const res = await request(app)
+      .put(`/api/gear-loadouts/${create.body.loadout.slug}`)
+      .set(auth)
+      .send({ inventoryQuantities: nextQuantities });
+    expect(res.status).toBe(200);
+    expect(res.body.loadout.inventoryQuantities).toEqual(nextQuantities);
+  });
+
+  it.each([
+    ['wrong length', [1, 2, 3]],
+    ['non-integer entry', [...inventoryQuantities.slice(1), 1.5]],
+    ['zero entry', [...inventoryQuantities.slice(1), 0]],
+    ['entry above the game maximum', [...inventoryQuantities.slice(1), 2_147_483_648]],
+    ['non-array', { $ne: null }],
+  ])('400s on quantities with %s', async (_label, badQuantities) => {
+    const res = await request(app)
+      .post('/api/gear-loadouts/share')
+      .send({ inventory, inventoryQuantities: badQuantities });
+    expect(res.status).toBe(400);
+  });
+});
+
 describe('GET /api/gear-loadouts/:slug', () => {
   it('404s for an unknown slug', async () => {
     const res = await request(app).get('/api/gear-loadouts/aaaaaaaa');

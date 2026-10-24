@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-10-24
+### Added
+- Gear loadouts now store an optional `inventoryQuantities` array (one stack size per inventory slot) on create, anonymous share and update, and serve it back on fetch.
+
 ## [1.9.0] - 2026-10-24
 ### Added
 - `GET /items` now marks stackable items with `stackable: true`, so the gear picker can tell which items carry a quantity.

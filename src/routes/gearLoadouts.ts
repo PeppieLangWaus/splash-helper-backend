@@ -9,6 +9,7 @@ const SLOT_KEYS = ['head', 'cape', 'neck', 'weapon', 'body', 'shield', 'legs', '
 type SlotKey = (typeof SLOT_KEYS)[number];
 
 const INVENTORY_SLOT_COUNT = 28;
+const MAX_ITEM_QUANTITY = 2_147_483_647;
 
 const SLUG_RE = /^[A-Za-z0-9_-]{8}$/;
 
@@ -22,9 +23,19 @@ const SLUG_RE = /^[A-Za-z0-9_-]{8}$/;
  */
 function parseLoadoutBody(
   body: unknown,
-): { name?: string; slots?: IGearLoadoutSlots; inventory?: (number | null)[] } | null {
+): {
+  name?: string;
+  slots?: IGearLoadoutSlots;
+  inventory?: (number | null)[];
+  inventoryQuantities?: number[];
+} | null {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
-  const { name, slots, inventory } = body as { name?: unknown; slots?: unknown; inventory?: unknown };
+  const { name, slots, inventory, inventoryQuantities } = body as {
+    name?: unknown;
+    slots?: unknown;
+    inventory?: unknown;
+    inventoryQuantities?: unknown;
+  };
 
   let parsedName: string | undefined;
   if (name !== undefined) {
@@ -60,7 +71,17 @@ function parseLoadoutBody(
     }
   }
 
-  return { name: parsedName, slots: parsedSlots, inventory: parsedInventory };
+  let parsedQuantities: number[] | undefined;
+  if (inventoryQuantities !== undefined) {
+    if (!Array.isArray(inventoryQuantities) || inventoryQuantities.length !== INVENTORY_SLOT_COUNT) return null;
+    parsedQuantities = [];
+    for (const quantity of inventoryQuantities) {
+      if (!Number.isInteger(quantity) || (quantity as number) <= 0 || (quantity as number) > MAX_ITEM_QUANTITY) return null;
+      parsedQuantities.push(quantity as number);
+    }
+  }
+
+  return { name: parsedName, slots: parsedSlots, inventory: parsedInventory, inventoryQuantities: parsedQuantities };
 }
 
 async function generateUniqueSlug(): Promise<string> {
@@ -76,7 +97,7 @@ const router = Router();
 
 /**
  * POST /gear-loadouts
- * Authenticated — creates a new loadout owned by the requester. Body: { name?, slots?, inventory? }.
+ * Authenticated — creates a new loadout owned by the requester. Body: { name?, slots?, inventory?, inventoryQuantities? }.
  */
 router.post('/', requireAuth, async (req: Request, res: Response): Promise<void> => {
   const parsed = parseLoadoutBody(req.body);
@@ -99,6 +120,7 @@ router.post('/', requireAuth, async (req: Request, res: Response): Promise<void>
     name: parsed.name,
     slots: parsed.slots ?? {},
     inventory: parsed.inventory,
+    inventoryQuantities: parsed.inventoryQuantities,
   });
 
   res.status(201).json({ loadout });
@@ -124,7 +146,7 @@ const shareLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20 });
 /**
  * POST /gear-loadouts/share
  * Public, rate-limited (20 / 15min / IP) — creates an ownerless loadout for anonymous sharing.
- * Body: { name?, slots?, inventory? }, same validation as the authenticated create. Returns only the slug;
+ * Body: { name?, slots?, inventory?, inventoryQuantities? }, same validation as the authenticated create. Returns only the slug;
  * an anonymous creator has no credential beyond it (same trust model as an unlisted paste), and
  * there is no way to edit or delete an anonymous share afterward — an accepted, intentional
  * scope limit, not an oversight.
@@ -137,7 +159,13 @@ router.post('/share', shareLimiter, async (req: Request, res: Response): Promise
   }
 
   const slug = await generateUniqueSlug();
-  await GearLoadout.create({ slug, name: parsed.name, slots: parsed.slots ?? {}, inventory: parsed.inventory });
+  await GearLoadout.create({
+    slug,
+    name: parsed.name,
+    slots: parsed.slots ?? {},
+    inventory: parsed.inventory,
+    inventoryQuantities: parsed.inventoryQuantities,
+  });
 
   res.status(201).json({ slug });
 });
@@ -164,7 +192,7 @@ router.get('/:slug', async (req: Request, res: Response): Promise<void> => {
 
 /**
  * PUT /gear-loadouts/:slug
- * Authenticated — updates a loadout the requester owns. Body: { name?, slots?, inventory? }. `slots`, if
+ * Authenticated — updates a loadout the requester owns. Body: { name?, slots?, inventory?, inventoryQuantities? }. `slots`, if
  * provided, replaces the stored slots wholesale rather than merging per-key — the frontend
  * always holds and resends its complete current state, so a partial-merge semantic would just
  * be surprising here (e.g. it would offer no way to clear a slot).
@@ -196,6 +224,7 @@ router.put('/:slug', requireAuth, async (req: Request, res: Response): Promise<v
   if (parsed.name !== undefined) loadout.name = parsed.name;
   if (parsed.slots !== undefined) loadout.slots = parsed.slots;
   if (parsed.inventory !== undefined) loadout.inventory = parsed.inventory;
+  if (parsed.inventoryQuantities !== undefined) loadout.inventoryQuantities = parsed.inventoryQuantities;
   await loadout.save();
 
   res.json({ loadout });
