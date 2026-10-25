@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-10-25
+### Added
+- `GET /guide-loadouts/:guideKey` serves the gear loadout assigned to a guide page, so guides no longer hardcode a loadout slug. Admins manage assignments with `GET /guide-loadouts`, `PUT /guide-loadouts/:guideKey` (body `{ slug }`) and `DELETE /guide-loadouts/:guideKey`.
+
 ## [1.10.0] - 2026-10-24
 ### Added
 - Gear loadouts now store an optional `inventoryQuantities` array (one stack size per inventory slot) on create, anonymous share and update, and serve it back on fetch.

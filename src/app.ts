@@ -16,6 +16,7 @@ import chatChannelsRouter from './routes/chatChannels';
 import itemsRouter from './routes/items';
 import equipmentRouter from './routes/equipment';
 import gearLoadoutsRouter from './routes/gearLoadouts';
+import guideLoadoutsRouter from './routes/guideLoadouts';
 import linkPreviewRouter from './routes/linkPreview';
 import devRouter from './routes/dev';
 import { notFoundLogger, invalidBodyLogger } from './middleware/invalidRequestLogger';
@@ -64,6 +65,7 @@ app.use('/chat-channels', chatChannelsRouter);
 app.use('/items', itemsRouter);
 app.use('/equipment', equipmentRouter);
 app.use('/gear-loadouts', gearLoadoutsRouter);
+app.use('/guide-loadouts', guideLoadoutsRouter);
 app.use('/link-preview', linkPreviewRouter);
 
 if (process.env.NODE_ENV !== 'production') {

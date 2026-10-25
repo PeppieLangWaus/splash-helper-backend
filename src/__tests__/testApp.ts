@@ -15,6 +15,7 @@ import chatRelayRouter from '../routes/chatRelay';
 import itemsRouter from '../routes/items';
 import equipmentRouter from '../routes/equipment';
 import gearLoadoutsRouter from '../routes/gearLoadouts';
+import guideLoadoutsRouter from '../routes/guideLoadouts';
 import linkPreviewRouter from '../routes/linkPreview';
 import { notFoundLogger, invalidBodyLogger } from '../middleware/invalidRequestLogger';
 
@@ -41,6 +42,7 @@ export function createTestApp() {
   app.use('/api/items', itemsRouter);
   app.use('/api/equipment', equipmentRouter);
   app.use('/api/gear-loadouts', gearLoadoutsRouter);
+  app.use('/api/guide-loadouts', guideLoadoutsRouter);
   app.use('/api/link-preview', linkPreviewRouter);
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
   app.use(notFoundLogger);
