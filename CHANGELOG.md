@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-10-31
+### Added
+- `POST /simulator-scenes` stores an NPC walk simulator scene and returns its id and a short link (via the URL shortener when configured, otherwise the plain `?scene=` URL); `GET /simulator-scenes/:id` serves it back. Scenes no longer have to fit in a URL.
+
 ## [1.11.0] - 2026-10-25
 ### Added
 - `GET /guide-loadouts/:guideKey` serves the gear loadout assigned to a guide page, so guides no longer hardcode a loadout slug. Admins manage assignments with `GET /guide-loadouts`, `PUT /guide-loadouts/:guideKey` (body `{ slug }`) and `DELETE /guide-loadouts/:guideKey`.

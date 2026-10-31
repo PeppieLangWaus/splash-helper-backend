@@ -18,6 +18,7 @@ import equipmentRouter from './routes/equipment';
 import gearLoadoutsRouter from './routes/gearLoadouts';
 import guideLoadoutsRouter from './routes/guideLoadouts';
 import linkPreviewRouter from './routes/linkPreview';
+import simulatorScenesRouter from './routes/simulatorScenes';
 import devRouter from './routes/dev';
 import { notFoundLogger, invalidBodyLogger } from './middleware/invalidRequestLogger';
 import { attachWebSocketServer } from './websocket/server';
@@ -73,6 +74,7 @@ if (process.env.NODE_ENV !== 'production') {
 }
 
 app.get('/health', (_req, res) => {
+app.use('/simulator-scenes', simulatorScenesRouter);
   res.json({ status: 'ok' });
 });
 

@@ -17,6 +17,7 @@ import equipmentRouter from '../routes/equipment';
 import gearLoadoutsRouter from '../routes/gearLoadouts';
 import guideLoadoutsRouter from '../routes/guideLoadouts';
 import linkPreviewRouter from '../routes/linkPreview';
+import simulatorScenesRouter from '../routes/simulatorScenes';
 import { notFoundLogger, invalidBodyLogger } from '../middleware/invalidRequestLogger';
 
 export function createTestApp() {
@@ -44,6 +45,7 @@ export function createTestApp() {
   app.use('/api/gear-loadouts', gearLoadoutsRouter);
   app.use('/api/guide-loadouts', guideLoadoutsRouter);
   app.use('/api/link-preview', linkPreviewRouter);
+  app.use('/api/simulator-scenes', simulatorScenesRouter);
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
   app.use(notFoundLogger);
   app.use(invalidBodyLogger);
