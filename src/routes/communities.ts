@@ -392,8 +392,8 @@ router.put('/:communityId/members/:username/rank', async (req: Request, res: Res
     return;
   }
 
-  const { rankId } = req.body as { rankId?: string };
-  if (!rankId) {
+  const { rankId } = req.body as { rankId?: unknown };
+  if (typeof rankId !== 'string' || !rankId) {
     res.status(400).json({ error: 'rankId is required' });
     return;
   }

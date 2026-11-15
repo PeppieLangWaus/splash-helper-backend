@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.12.1] - 2026-11-15
+### Fixed
+- Reject login, setup, email-change, password-reset, rank-assignment and community-bot requests where a field that should be a string (username, password, rankId, token, rsn, discordUserId, Discord-config fields, application status) is some other JSON type, closing a NoSQL-injection path into Mongoose queries.
+
 ## [1.12.0] - 2026-10-31
 ### Added
 - `POST /simulator-scenes` stores an NPC walk simulator scene and returns its id and a short link (via the URL shortener when configured, otherwise the plain `?scene=` URL); `GET /simulator-scenes/:id` serves it back. Scenes no longer have to fit in a URL.

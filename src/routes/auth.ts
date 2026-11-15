@@ -29,9 +29,9 @@ const SHORTENER_TIMEOUT_MS = 2500;
  * Returns: { token: string }
  */
 router.post('/login', async (req: Request, res: Response): Promise<void> => {
-  const { username, password } = req.body as { username?: string; password?: string };
+  const { username, password } = req.body as { username?: unknown; password?: unknown };
 
-  if (!username || !password) {
+  if (typeof username !== 'string' || typeof password !== 'string' || !username || !password) {
     res.status(400).json({ error: 'username and password are required' });
     return;
   }
@@ -60,9 +60,9 @@ router.post('/login', async (req: Request, res: Response): Promise<void> => {
  */
 router.post('/setup/:setupToken', async (req: Request, res: Response): Promise<void> => {
   const { setupToken } = req.params;
-  const { password } = req.body as { password?: string };
+  const { password } = req.body as { password?: unknown };
 
-  if (!password || password.length < 8) {
+  if (typeof password !== 'string' || password.length < 8) {
     res.status(400).json({ error: 'Password must be at least 8 characters' });
     return;
   }
@@ -121,9 +121,9 @@ const emailChangeLimiter = rateLimit({
  * without the real owner noticing.
  */
 router.post('/email', requireAuth, emailChangeLimiter, async (req: Request, res: Response): Promise<void> => {
-  const { email, currentPassword } = req.body as { email?: string; currentPassword?: string };
+  const { email, currentPassword } = req.body as { email?: unknown; currentPassword?: unknown };
 
-  if (!email || !currentPassword) {
+  if (typeof email !== 'string' || typeof currentPassword !== 'string' || !email || !currentPassword) {
     res.status(400).json({ error: 'email and currentPassword are required' });
     return;
   }
@@ -297,9 +297,9 @@ const resetPasswordTokenLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10 
  */
 router.post('/reset-password/:token', resetPasswordTokenLimiter, async (req: Request, res: Response): Promise<void> => {
   const { token } = req.params;
-  const { newPassword } = req.body as { newPassword?: string };
+  const { newPassword } = req.body as { newPassword?: unknown };
 
-  if (!newPassword || newPassword.length < 8) {
+  if (typeof newPassword !== 'string' || newPassword.length < 8) {
     res.status(400).json({ error: 'Password must be at least 8 characters' });
     return;
   }
