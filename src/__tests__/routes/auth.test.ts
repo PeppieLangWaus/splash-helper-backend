@@ -62,6 +62,29 @@ describe('POST /api/auth/login', () => {
     expect(payload.isAdmin).toBe(false);
   });
 
+  it('issues a 30-day keep token when keepLoggedIn is set, and 7-day otherwise', async () => {
+    const hash = await bcrypt.hash('correct', 12);
+    await User.create({ username: 'alice', passwordHash: hash, token: 'tok1', isAdmin: false, setupLinkUsed: true });
+    const lifetimeDays = async (keepLoggedIn?: boolean) => {
+      const res = await request(app).post('/api/auth/login').send({ username: 'alice', password: 'correct', keepLoggedIn });
+      const { exp, iat } = jwt.verify(res.body.token, JWT_SECRET) as { exp: number; iat: number };
+      return (exp - iat) / 86400;
+    };
+    expect(await lifetimeDays(true)).toBe(30);
+    expect(await lifetimeDays()).toBe(7);
+  });
+
+  it('re-issues an aging keep token on authenticated requests', async () => {
+    const hash = await bcrypt.hash('correct', 12);
+    await User.create({ username: 'alice', passwordHash: hash, token: 'tok1', isAdmin: false, setupLinkUsed: true });
+    const iat = Math.floor(Date.now() / 1000) - 2 * 86400;
+    const stale = jwt.sign({ sub: 'alice', isAdmin: false, tv: 0, keep: true, iat }, JWT_SECRET, { expiresIn: '30d' });
+    const res = await request(app).get('/api/communities/mine').set('Authorization', `Bearer ${stale}`);
+    const refreshed = jwt.verify(res.headers['x-refreshed-token'], JWT_SECRET) as { keep: boolean; iat: number };
+    expect(refreshed.keep).toBe(true);
+    expect(refreshed.iat).toBeGreaterThan(iat);
+  });
+
   it('returns isAdmin true for admin user', async () => {
     const hash = await bcrypt.hash('pass', 12);
     await User.create({ username: 'admin', passwordHash: hash, token: 'tok2', isAdmin: true, setupLinkUsed: true });

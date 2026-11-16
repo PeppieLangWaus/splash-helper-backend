@@ -5,7 +5,7 @@ import { User } from '../models/User';
 import { SetupLinkJwtPayload } from '../types';
 import { requireEnv } from '../config/env';
 import { rateLimit } from '../middleware/rateLimit';
-import { requireAuth } from '../middleware/auth';
+import { requireAuth, KEEP_LOGGED_IN_EXPIRY } from '../middleware/auth';
 import { EmailVerificationToken } from '../models/EmailVerificationToken';
 import { PasswordResetToken } from '../models/PasswordResetToken';
 import { generateToken, hashToken } from '../utils/secureToken';
@@ -46,11 +46,12 @@ const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10 });
 
 /**
  * POST /auth/login
- * Body: { username: string; password: string }
+ * Body: { username: string; password: string; keepLoggedIn?: boolean }
  * Returns: { token: string }
+ * keepLoggedIn issues a sliding 30-day token (see requireAuth) instead of a fixed 7-day one.
  */
 router.post('/login', loginLimiter, async (req: Request, res: Response): Promise<void> => {
-  const { username, password } = req.body as { username?: unknown; password?: unknown };
+  const { username, password, keepLoggedIn } = req.body as { username?: unknown; password?: unknown; keepLoggedIn?: unknown };
 
   if (typeof username !== 'string' || typeof password !== 'string' || !username || !password) {
     res.status(400).json({ error: 'username and password are required' });
@@ -69,8 +70,9 @@ router.post('/login', loginLimiter, async (req: Request, res: Response): Promise
     return;
   }
 
-  const payload = { sub: user.username, isAdmin: user.isAdmin, communityEligible: user.communityEligible, tv: user.tokenVersion };
-  const token = jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
+  const keep = keepLoggedIn === true;
+  const payload = { sub: user.username, isAdmin: user.isAdmin, communityEligible: user.communityEligible, tv: user.tokenVersion, ...(keep && { keep }) };
+  const token = jwt.sign(payload, JWT_SECRET, { expiresIn: keep ? KEEP_LOGGED_IN_EXPIRY : '7d' });
   res.json({ token, username: user.username, isAdmin: user.isAdmin, communityEligible: user.communityEligible });
 });
 

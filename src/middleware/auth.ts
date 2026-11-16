@@ -7,6 +7,9 @@ import { User } from '../models/User';
 
 const JWT_SECRET = requireEnv('JWT_SECRET');
 
+export const KEEP_LOGGED_IN_EXPIRY = '30d';
+const REFRESH_AFTER_SECONDS = 24 * 60 * 60;
+
 export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   const authHeader = req.headers.authorization;
   if (!authHeader?.startsWith('Bearer ')) {
@@ -30,6 +33,13 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   if (!user || user.tokenVersion !== (payload.tv ?? 0)) {
     res.status(401).json({ error: 'Invalid or expired token' });
     return;
+  }
+
+  // "Keep me logged in" tokens slide: any authenticated request more than a day after issue gets a
+  // fresh 30-day token back, so only 30 days without a request logs the user out.
+  if (payload.keep && Math.floor(Date.now() / 1000) - (payload.iat ?? 0) > REFRESH_AFTER_SECONDS) {
+    const { sub, isAdmin, communityEligible, tv, keep } = payload;
+    res.setHeader('X-Refreshed-Token', jwt.sign({ sub, isAdmin, communityEligible, tv, keep }, JWT_SECRET, { expiresIn: KEEP_LOGGED_IN_EXPIRY }));
   }
 
   req.user = payload;
