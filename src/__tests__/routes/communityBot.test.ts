@@ -97,6 +97,31 @@ describe('POST /api/community-bot/verify-setup', () => {
   });
 });
 
+describe('non-string request fields', () => {
+  it('400s verify-setup instead of throwing', async () => {
+    const res = await request(app).post('/api/community-bot/verify-setup').send({
+      communityName: 1,
+      apiToken: 'whatever',
+      guildId: 'guild-1',
+      discordUserId: 'user-1',
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it('400s a query object passed as discordUserId on payout and bank tickets', async () => {
+    const owner = await createUser('owner');
+    const community = await Community.create({ name: 'C', apiToken: 'tok', ownerIds: [owner._id] });
+
+    for (const path of ['income/payout', 'bank/tickets']) {
+      const res = await request(app)
+        .post(`/api/community-bot/${path}`)
+        .set('X-Community-Token', community.apiToken)
+        .send({ type: 'deposit', amountGp: 1, discordUsername: 'x', discordUserId: { $ne: null } });
+      expect(res.status).toBe(400);
+    }
+  });
+});
+
 describe('requireCommunityToken', () => {
   it('rejects requests with no or an invalid token', async () => {
     const noHeader = await request(app).get('/api/community-bot/discord-config');

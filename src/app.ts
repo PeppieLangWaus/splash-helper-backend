@@ -103,6 +103,11 @@ async function start(): Promise<void> {
   }, SWEEP_INTERVAL_MS);
 }
 
+// Express 4 doesn't catch a rejected async handler, and Node's default would exit the process.
+process.on('unhandledRejection', (err) => {
+  console.error('Unhandled rejection:', err);
+});
+
 start().catch((err) => {
   console.error('Failed to start server:', err);
   process.exit(1);

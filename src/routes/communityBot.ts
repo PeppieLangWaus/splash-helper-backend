@@ -29,13 +29,17 @@ const verifySetupLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10 });
 
 router.post('/verify-setup', verifySetupLimiter, async (req: Request, res: Response): Promise<void> => {
   const { communityName, apiToken, guildId, discordUserId } = req.body as {
-    communityName?: string;
-    apiToken?: string;
-    guildId?: string;
-    discordUserId?: string;
+    communityName?: unknown;
+    apiToken?: unknown;
+    guildId?: unknown;
+    discordUserId?: unknown;
   };
 
-  if (!communityName?.trim() || !apiToken?.trim() || !guildId || !discordUserId) {
+  if (
+    typeof communityName !== 'string' || typeof apiToken !== 'string' ||
+    typeof guildId !== 'string' || typeof discordUserId !== 'string' ||
+    !communityName.trim() || !apiToken.trim() || !guildId || !discordUserId
+  ) {
     res.status(400).json({ error: 'communityName, apiToken, guildId, and discordUserId are required' });
     return;
   }
@@ -343,8 +347,8 @@ router.get('/income', async (req: Request, res: Response): Promise<void> => {
  * POST /bank/tickets/:id/resolve before anything actually moves.
  */
 router.post('/income/payout', async (req: Request, res: Response): Promise<void> => {
-  const { discordUserId } = req.body as { discordUserId?: string };
-  if (!discordUserId) {
+  const { discordUserId } = req.body as { discordUserId?: unknown };
+  if (typeof discordUserId !== 'string' || !discordUserId) {
     res.status(400).json({ error: 'discordUserId is required' });
     return;
   }
@@ -402,8 +406,8 @@ router.post('/bank/tickets', async (req: Request, res: Response): Promise<void> 
   const { type, amountGp, discordUserId, discordUsername } = req.body as {
     type?: BankTicketType;
     amountGp?: number;
-    discordUserId?: string;
-    discordUsername?: string;
+    discordUserId?: unknown;
+    discordUsername?: unknown;
   };
 
   if (type !== 'deposit' && type !== 'withdraw') {
@@ -414,7 +418,7 @@ router.post('/bank/tickets', async (req: Request, res: Response): Promise<void> 
     res.status(400).json({ error: 'amountGp must be a positive number' });
     return;
   }
-  if (!discordUserId || !discordUsername) {
+  if (typeof discordUserId !== 'string' || typeof discordUsername !== 'string' || !discordUserId || !discordUsername) {
     res.status(400).json({ error: 'discordUserId and discordUsername are required' });
     return;
   }

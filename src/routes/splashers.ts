@@ -32,6 +32,7 @@ async function canAccessSplasherData(requester: JwtPayload, targetUsername: stri
 }
 
 const router = Router();
+router.use(rateLimit({ windowMs: 60 * 1000, max: 300 }));
 
 /**
  * GET /splashers
