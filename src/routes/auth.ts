@@ -83,9 +83,9 @@ const setupTokenLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10 });
  */
 router.post('/setup/:setupToken', setupTokenLimiter, async (req: Request, res: Response): Promise<void> => {
   const { setupToken } = req.params;
-  const { password } = req.body as { password?: string };
+  const { password } = req.body as { password?: unknown };
 
-  if (!password || password.length < 8) {
+  if (typeof password !== 'string' || password.length < 8) {
     res.status(400).json({ error: 'Password must be at least 8 characters' });
     return;
   }
@@ -144,9 +144,9 @@ const emailChangeLimiter = rateLimit({
  * without the real owner noticing.
  */
 router.post('/email', requireAuth, emailChangeLimiter, async (req: Request, res: Response): Promise<void> => {
-  const { email, currentPassword } = req.body as { email?: string; currentPassword?: string };
+  const { email, currentPassword } = req.body as { email?: unknown; currentPassword?: unknown };
 
-  if (!email || !currentPassword) {
+  if (typeof email !== 'string' || typeof currentPassword !== 'string' || !email || !currentPassword) {
     res.status(400).json({ error: 'email and currentPassword are required' });
     return;
   }
@@ -272,7 +272,10 @@ const forgotPasswordIpLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10 })
 const forgotPasswordEmailLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 5,
-  keyFn: (req) => ((req.body as { email?: string }).email ?? 'unknown').trim().toLowerCase(),
+  keyFn: (req) => {
+    const { email } = req.body as { email?: unknown };
+    return typeof email === 'string' ? email.trim().toLowerCase() : 'unknown';
+  },
 });
 
 /**
@@ -286,10 +289,10 @@ router.post(
   forgotPasswordIpLimiter,
   forgotPasswordEmailLimiter,
   async (req: Request, res: Response): Promise<void> => {
-    const { email } = req.body as { email?: string };
+    const { email } = req.body as { email?: unknown };
     const generic = { message: 'If that address is registered, a reset link has been sent.' };
 
-    if (!email) {
+    if (typeof email !== 'string' || !email) {
       res.json(generic);
       return;
     }
@@ -324,9 +327,9 @@ const resetPasswordTokenLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10 
  */
 router.post('/reset-password/:token', resetPasswordTokenLimiter, async (req: Request, res: Response): Promise<void> => {
   const { token } = req.params;
-  const { newPassword } = req.body as { newPassword?: string };
+  const { newPassword } = req.body as { newPassword?: unknown };
 
-  if (!newPassword || newPassword.length < 8) {
+  if (typeof newPassword !== 'string' || newPassword.length < 8) {
     res.status(400).json({ error: 'Password must be at least 8 characters' });
     return;
   }

@@ -36,8 +36,8 @@ router.use(rateLimit({ windowMs: 60 * 1000, max: 300 }));
  * an admin may have revoked eligibility since the token was issued).
  */
 router.post('/', async (req: Request, res: Response): Promise<void> => {
-  const { name } = req.body as { name?: string };
-  const trimmedName = name?.trim();
+  const { name } = req.body as { name?: unknown };
+  const trimmedName = typeof name === 'string' ? name.trim() : '';
   if (!trimmedName) {
     res.status(400).json({ error: 'name is required' });
     return;
@@ -286,8 +286,8 @@ router.post('/:communityId/ranks', async (req: Request, res: Response): Promise<
   const community = await loadOwnedCommunity(req, res);
   if (!community) return;
 
-  const { name, hourlyRate } = req.body as { name?: string; hourlyRate?: number };
-  const trimmedName = name?.trim();
+  const { name, hourlyRate } = req.body as { name?: unknown; hourlyRate?: number };
+  const trimmedName = typeof name === 'string' ? name.trim() : '';
   if (!trimmedName) {
     res.status(400).json({ error: 'name is required' });
     return;
