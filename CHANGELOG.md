@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.6.4] - 2026-12-10
+### Security
+- Update Mongoose to 9.12.2, closing high-severity query and projection filtering flaws.
+
 ## [1.6.3] - 2026-11-15
 ### Fixed
 - Update `src/__tests__/services/chatRelay.test.ts` and `src/__tests__/routes/chatRelay.test.ts` to the current nested plugin message shape (`message`/`user`/`friendsChat`/`clanChat`) — they still built the flat shape from before that migration, so every case in both files failed against the real parser. Also updates the clan-rank-tier test to match the current contract: a custom tier's title now always comes through, only its icon is omitted.
