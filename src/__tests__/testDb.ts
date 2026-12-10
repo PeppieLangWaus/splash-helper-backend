@@ -1,8 +1,10 @@
+import os from 'os';
 import mongoose from 'mongoose';
 
 export async function connectTestDB(): Promise<void> {
   const uri = process.env.MONGODB_URI!;
-  await mongoose.connect(uri);
+  // The MongoDB driver loads `os` with a dynamic import(), which Jest's VM rejects.
+  await mongoose.connect(uri, { runtimeAdapters: { os } });
 }
 
 export async function disconnectTestDB(): Promise<void> {
