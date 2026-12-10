@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.6.5] - 2026-12-10
+### Security
+- Reject non-string values in request bodies that could stop the server or be passed to the database as a query.
+- Rate-limit all `/splashers` routes to 300 requests per minute per IP.
+### Fixed
+- Keep the server running when a request handler throws an error nothing catches; the error is logged instead.
+
 ## [1.6.4] - 2026-12-10
 ### Security
 - Update Mongoose to 9.12.2, closing high-severity query and projection filtering flaws.
