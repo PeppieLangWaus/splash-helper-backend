@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.6.6] - 2026-12-11
+### Security
+- Move from end-of-life Node 20 to Node 24 and install the latest Alpine package fixes when the image is built, updating OpenSSL to a patched release.
+
 ## [1.6.5] - 2026-12-10
 ### Security
 - Reject non-string values in request bodies that could stop the server or be passed to the database as a query.
@@ -114,6 +118,10 @@ versions are skipped in this list on purpose: they were consumed by internal/cho
 changelog line. [0.23.1] and every version after it are real.
 
 ## [Unreleased]
+
+## [1.6.6] - 2026-12-11
+### Security
+- Move from end-of-life Node 20 to Node 24 and install the latest Alpine package fixes when the image is built, updating OpenSSL to a patched release.
 
 ## [0.23.1] - 2026-08-15
 ### Added
