@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.6.8] - 2026-12-17
+### Fixed
+- Session upload no longer returns a 500 when a player is named `__proto__` or another `Object.prototype` key.
+
 ## [1.6.7] - 2026-12-17
 ### Security
 - Run the container as the non-root `node` user instead of root.

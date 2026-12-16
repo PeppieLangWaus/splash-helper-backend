@@ -30,7 +30,7 @@ router.post('/upload', requireAuth, async (req: Request, res: Response): Promise
 
     const entries = req.body as SplashEntry[];
     const requester = req.user!;
-    const addedByPlayer: Record<string, SplashEntry[]> = {};
+    const addedByPlayer = new Map<string, SplashEntry[]>();
     let skipped = 0;
 
     for (const entry of entries) {
@@ -86,21 +86,22 @@ router.post('/upload', requireAuth, async (req: Request, res: Response): Promise
         session: entry.session,
       });
 
-      if (!addedByPlayer[username]) addedByPlayer[username] = [];
-      addedByPlayer[username].push(entry);
+      const playerEntries = addedByPlayer.get(username) ?? [];
+      playerEntries.push(entry);
+      addedByPlayer.set(username, playerEntries);
     }
 
     const webhookUrl = process.env.DISCORD_ARCHIVED_WEBHOOK_URL ?? '';
-    for (const [username, sessions] of Object.entries(addedByPlayer)) {
+    for (const [username, sessions] of addedByPlayer) {
       enqueueWebhookNotification(webhookUrl, username, sessions);
     }
 
-    const totalAdded = Object.values(addedByPlayer).reduce((sum, s) => sum + s.length, 0);
+    const totalAdded = [...addedByPlayer.values()].reduce((sum, s) => sum + s.length, 0);
     res.status(201).json({
       message: `Processed ${entries.length} entr${entries.length === 1 ? 'y' : 'ies'}: ${totalAdded} added, ${skipped} skipped`,
       added: totalAdded,
       skipped,
-      addedByPlayer,
+      addedByPlayer: Object.fromEntries(addedByPlayer),
     });
   } catch (err) {
     console.error('Upload error:', err);
