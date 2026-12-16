@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.6.7] - 2026-12-17
+### Security
+- Run the container as the non-root `node` user instead of root.
+
 ## [1.6.6] - 2026-12-11
 ### Security
 - Move from end-of-life Node 20 to Node 24 and install the latest Alpine package fixes when the image is built, updating OpenSSL to a patched release.

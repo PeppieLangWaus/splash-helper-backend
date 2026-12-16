@@ -45,6 +45,8 @@ RUN mkdir -p data/item-icons && \
     tar -xzf /tmp/item-icons.tar.gz -C data/item-icons && \
     rm /tmp/item-icons.tar.gz
 
+USER node
+
 EXPOSE 3000
 
 CMD ["node", "dist/app.js"]
