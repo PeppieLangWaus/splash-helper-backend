@@ -139,6 +139,22 @@ describe('POST /api/sessions/upload', () => {
     expect(res.body.added).toBe(2);
   });
 
+  it('groups added entries by player in the response', async () => {
+    const e1 = makeSplashEntry({ session: { ...makeSplashEntry().session, playerName: 'Alpha' }, sessionId: 'sid-a' });
+
+    const res = await uploadAs(adminToken).send([e1]);
+    expect(Object.keys(res.body.addedByPlayer)).toEqual(['Alpha']);
+    expect(res.body.addedByPlayer.Alpha).toHaveLength(1);
+  });
+
+  it('does not let a player named like an Object.prototype key break the upload', async () => {
+    const entry = makeSplashEntry({ session: { ...makeSplashEntry().session, playerName: '__proto__' } });
+
+    const res = await uploadAs(adminToken).send([entry]);
+    expect(res.status).toBe(201);
+    expect(res.body.added).toBe(1);
+  });
+
   it('handles a mix of valid and invalid entries', async () => {
     const valid = makeSplashEntry();
     const invalid = { notASession: true };
