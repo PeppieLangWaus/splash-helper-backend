@@ -101,7 +101,7 @@ export function attachWebSocketServer(httpServer: Server): WebSocketServer {
   // write actually fails. If a reverse proxy in front of this (Coolify/Traefik) has an idle
   // connection timeout, it can silently drop such a socket without either endpoint noticing —
   // the client then only discovers it's dead on its next reconnect-timer tick, producing a
-  // steady trickle of fresh "WS connection from <ip>" log lines from a client that thinks it
+  // steady trickle of fresh "WS connection opened" log lines from a client that thinks it
   // never disconnected. Pinging periodically and terminating anything that didn't pong back
   // since the last check turns that into a prompt, detectable `close` instead.
   const heartbeat = setInterval(() => {
@@ -121,12 +121,12 @@ export function attachWebSocketServer(httpServer: Server): WebSocketServer {
   wss.on('connection', (ws: HeartbeatWebSocket, req: IncomingMessage) => {
     // This is a raw `http.IncomingMessage`, not an Express `Request` — it never goes through
     // Express's `trust proxy` machinery, so `req.socket.remoteAddress` here is always just the
-    // immediate hop (nginx, or Cloudflare's edge IP once that's in front). Logging-only, so this
-    // reads CF-Connecting-IP directly rather than pulling in getClientIp()'s req.ip fallback.
+    // immediate hop (nginx, or Cloudflare's edge IP once that's in front). Only used to rate-limit,
+    // so this reads CF-Connecting-IP directly rather than pulling in getClientIp()'s req.ip fallback.
     const ip = getCfConnectingIp(req.headers) ?? req.socket.remoteAddress;
     const userAgent = oneLine(req.headers['user-agent']);
     const connectedAt = Date.now();
-    log(`WS connection from ${ip} (User-Agent: ${userAgent})`);
+    log(`WS connection opened (User-Agent: ${userAgent})`);
 
     ws.isAlive = true;
     ws.on('pong', () => {
@@ -138,7 +138,7 @@ export function attachWebSocketServer(httpServer: Server): WebSocketServer {
     let lastSessionUpdateLoggedAt = 0;
     const graceTimer = setTimeout(() => {
       if (sentFirstMessage || ws.readyState !== WebSocket.OPEN) return;
-      log(`WS closing ${ip}: no message sent within ${FIRST_MESSAGE_GRACE_MS}ms of connecting`);
+      log(`WS closing: no message sent within ${FIRST_MESSAGE_GRACE_MS}ms of connecting`);
       ws.close(1008, 'No message received');
     }, FIRST_MESSAGE_GRACE_MS);
 
@@ -157,7 +157,7 @@ export function attachWebSocketServer(httpServer: Server): WebSocketServer {
         }
 
         if (parsed?.type === 'AUTH' && !authLimiter.allow(ip ?? 'unknown')) {
-          log(`WS AUTH rate-limited for ${ip}`);
+          log('WS AUTH rate-limited');
           if (ws.readyState === WebSocket.OPEN) {
             ws.send(JSON.stringify({ type: 'AUTH_FAILURE', reason: 'Too many authentication attempts. Please wait.' }));
           }
@@ -197,7 +197,7 @@ export function attachWebSocketServer(httpServer: Server): WebSocketServer {
         // separately here since it's a different branch of the same try/catch.
         loggedMessageCount++;
         if (loggedMessageCount <= MAX_LOGGED_MESSAGES_PER_CONNECTION) {
-          log(`WS message: unparseable from ${ip}, raw=${oneLine(raw, MAX_MESSAGE_PREVIEW_LENGTH)}`);
+          log(`WS message: unparseable, raw=${oneLine(raw, MAX_MESSAGE_PREVIEW_LENGTH)}`);
         }
       }
       handleMessage(ws, raw).catch((err) => {
@@ -205,14 +205,14 @@ export function attachWebSocketServer(httpServer: Server): WebSocketServer {
       });
     });
 
-    // Logged (unlike before) so a burst of near-instant reconnects from one IP is diagnosable
+    // Logged (unlike before) so a burst of near-instant reconnects is diagnosable
     // after the fact — code 1006 with a sub-second lifetime points at something killing the
     // connection outright (proxy/WAF, client network drop) rather than a normal idle timeout,
     // which would show a lifetime in the tens-of-seconds-plus range instead.
     ws.on('close', (code, reason) => {
       clearTimeout(graceTimer);
       const lifetimeMs = Date.now() - connectedAt;
-      log(`WS closed for ${ip} after ${lifetimeMs}ms (code=${code}${reason.length ? `, reason=${reason.toString()}` : ''})`);
+      log(`WS closed after ${lifetimeMs}ms (code=${code}${reason.length ? `, reason=${reason.toString()}` : ''})`);
       handleDisconnect(ws).catch((err) => {
         logError('WS disconnect handler error:', err);
       });

@@ -46,7 +46,7 @@ describe('notFoundLogger', () => {
     expect(warnSpy).not.toHaveBeenCalled();
   });
 
-  it('logs unmatched routes with method, path, ip, and sanitized headers', async () => {
+  it('logs unmatched routes with method, path, and sanitized headers, without the IP', async () => {
     const app = buildApp();
     const ip = freshIp();
     await request(app)
@@ -62,10 +62,10 @@ describe('notFoundLogger', () => {
       event: 'invalid_request',
       method: 'GET',
       path: '/wp-login.php?a=1',
-      ip,
       statusCode: 404,
       reason: 'not-found',
     });
+    expect(JSON.stringify(events[0])).not.toContain(ip);
     expect((events[0].headers as Record<string, string>).authorization).toBe('[redacted]');
     expect((events[0].headers as Record<string, string>)['user-agent']).toBe('ExploitScanner/1.0');
   });
@@ -88,11 +88,10 @@ describe('notFoundLogger', () => {
       await request(app).get(`/busy-${i}`).set('CF-Connecting-IP', busyIp).expect(404);
     }
 
-    const otherIp = freshIp();
-    await request(app).get('/quiet').set('CF-Connecting-IP', otherIp).expect(404);
+    await request(app).get('/quiet').set('CF-Connecting-IP', freshIp()).expect(404);
 
     const events = loggedEvents(warnSpy);
-    expect(events.filter((e) => e.ip === otherIp)).toHaveLength(1);
+    expect(events.filter((e) => e.path === '/quiet')).toHaveLength(1);
   });
 });
 
@@ -110,6 +109,21 @@ describe('invalidBodyLogger', () => {
     expect(events).toHaveLength(1);
     expect(events[0].reason).toBe('invalid-json');
     expect(events[0].body).toContain('{not valid json');
+  });
+
+  it('leaves the body out for sign-in paths', async () => {
+    const app = buildApp();
+    for (const path of ['/auth/login', '/api/auth/register']) {
+      // eslint-disable-next-line no-await-in-loop
+      await request(app)
+        .post(path)
+        .set('CF-Connecting-IP', freshIp())
+        .set('Content-Type', 'application/json')
+        .send('{secret')
+        .expect(400);
+    }
+
+    expect(loggedEvents(warnSpy).map((e) => e.body)).toEqual([undefined, undefined]);
   });
 
   it('logs oversized payloads without a body and responds 413', async () => {

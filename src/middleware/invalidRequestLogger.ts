@@ -10,7 +10,10 @@ type InvalidRequestReason = 'not-found' | 'invalid-json' | 'payload-too-large';
 
 const SENSITIVE_HEADERS = new Set([
   'authorization', 'cookie', 'x-admin-secret', 'x-community-token', 'x-api-key', 'proxy-authorization',
+  'cf-connecting-ip', 'cf-connecting-ipv6', 'true-client-ip', 'x-forwarded-for', 'x-real-ip', 'forwarded',
 ]);
+/** Bodies sent here carry passwords, so even a rejected one is never logged. */
+const PRIVATE_BODY_PATHS = /^(\/api)?\/auth\b/i;
 const MAX_HEADER_VALUE_LENGTH = 500;
 const MAX_BODY_LENGTH = 2000;
 const MAX_PATH_LENGTH = 1000;
@@ -76,11 +79,10 @@ function record(req: Request, statusCode: number, reason: InvalidRequestReason, 
     event: 'invalid_request',
     method: req.method,
     path: (req.originalUrl || req.url || '').slice(0, MAX_PATH_LENGTH),
-    ip,
     statusCode,
     reason,
     headers: sanitizeHeaders(req.headers),
-    body: safeBody(rawBody ?? req.body),
+    body: PRIVATE_BODY_PATHS.test(req.originalUrl) ? undefined : safeBody(rawBody ?? req.body),
   }));
 }
 
