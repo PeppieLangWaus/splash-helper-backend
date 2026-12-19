@@ -13,31 +13,5 @@ permissions:
   contents: read
 
 jobs:
-  semgrep:
-    runs-on: ubuntu-24.04
-    container: semgrep/semgrep:1.189.0
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # ERROR only: the WARNING/INFO rules are mostly log-format and mutable-tag noise. Tests are skipped (hardcoded test secrets).
-      - run: semgrep scan --config p/default --config p/nodejs --config p/typescript --config p/react --severity ERROR --error --exclude __tests__ --exclude '*.test.*'
-
-  gitleaks:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      # The CLI image instead of gitleaks-action: the action needs a license key once the repo moves to an organization.
-      - run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner
-
-  trivy:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          scan-type: fs
-          scanners: vuln,secret,misconfig
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: '1'
+  security:
+    uses: PeppieLangWaus/splash-helper-workflows/.github/workflows/security.yml@b5e293204e1de6620173fd9b27b1d8e86b747284
