@@ -36,4 +36,4 @@ jobs:
           TOKEN: ${{ secrets.COOLIFY_TOKEN }}
           DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
         run: |
-          curl --fail-with-body --silent --show-error --max-time 30 -H "Authorization: Bearer $TOKEN" -H "X-Deploy-Key: $DEPLOY_KEY" "$DEPLOY_URL"
+          curl -X POST --fail-with-body --silent --show-error --max-time 30 -H "Authorization: Bearer $TOKEN" -H "X-Deploy-Key: $DEPLOY_KEY" "$DEPLOY_URL"
