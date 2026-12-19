@@ -28,6 +28,7 @@ jobs:
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    environment: Deployment
     steps:
       # Only queues the deployment: a green job does not mean the build in Coolify succeeded.
       - env:
