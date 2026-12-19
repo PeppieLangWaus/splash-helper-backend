@@ -226,6 +226,8 @@ export interface JwtPayload {
    *  on tokens minted before this field existed; treated as 0, matching User.tokenVersion's own
    *  default, so already-issued tokens keep working unaffected. */
   tv?: number;
+  /** Set when the user ticked "keep me logged in": requireAuth then re-issues the token as it ages. */
+  keep?: boolean;
   iat?: number;
   exp?: number;
 }

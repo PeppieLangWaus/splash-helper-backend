@@ -47,6 +47,7 @@ if (process.env.NODE_ENV === 'production' && !allowedOrigins?.length) {
 
 app.use(cors({
   origin: allowedOrigins,
+  exposedHeaders: ['X-Refreshed-Token'],
 }));
 app.use(express.json({
   limit: '10mb',

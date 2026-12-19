@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-11-16
+### Added
+- `POST /auth/login` accepts `keepLoggedIn`, issuing a 30-day token that is re-issued (via the `X-Refreshed-Token` response header) as it ages, so it only expires after 30 days without a request.
+
 ## [1.6.8] - 2026-12-17
 ### Fixed
 - Session upload no longer returns a 500 when a player is named `__proto__` or another `Object.prototype` key.
