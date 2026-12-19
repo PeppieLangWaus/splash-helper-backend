@@ -23,3 +23,15 @@ jobs:
       # --runInBand: every test file shares one globalSetup-created in-memory MongoDB instance,
       # so running files in parallel workers races clearCollections()/writes across suites.
       - run: npx jest --runInBand --forceExit --detectOpenHandles
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      # Only queues the deployment: a green job does not mean the build in Coolify succeeded.
+      - env:
+          DEPLOY_URL: ${{ secrets.COOLIFY_DEPLOY_URL }}
+          TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 30 -H "Authorization: Bearer $TOKEN" "$DEPLOY_URL"
