@@ -16,6 +16,7 @@ import chatChannelsRouter from './routes/chatChannels';
 import itemsRouter from './routes/items';
 import linkPreviewRouter from './routes/linkPreview';
 import devRouter from './routes/dev';
+import { serverErrorLogger } from './middleware/serverErrorLogger';
 import { notFoundLogger, invalidBodyLogger } from './middleware/invalidRequestLogger';
 import { attachWebSocketServer } from './websocket/server';
 import { sweepInactiveSessions } from './websocket/handlers';
@@ -45,6 +46,7 @@ if (process.env.NODE_ENV === 'production' && !allowedOrigins?.length) {
   throw new Error('CORS_ORIGIN_API (or CORS_ORIGIN_WS) must be set in production');
 }
 
+app.use(serverErrorLogger);
 app.use(cors({
   origin: allowedOrigins,
   exposedHeaders: ['X-Refreshed-Token'],

@@ -43,14 +43,14 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
   // Logged unconditionally (not just on failure) — this endpoint's wire format is still
   // stabilizing against whatever the plugin actually sends, so seeing every payload as it
   // arrives is far more useful right now than only seeing the ones that get rejected.
-  log(`Chat relay payload from ${sourceIp}: ${safeStringify(body)}`);
+  log(`Chat relay payload: ${safeStringify(body)}`);
 
   try {
     const result = await handleChatRelayPayload(body, sourceIp);
     // Duplicates are the expected common case (every member's client relays the same line) —
     // not worth logging every time the way a genuinely bad/blocked message is.
     if (result.status === 'dropped' && result.reason !== 'duplicate') {
-      logWarn(`Chat relay dropped message from ${sourceIp}: ${result.reason}`);
+      logWarn(`Chat relay dropped message: ${result.reason}`);
     }
   } catch (err) {
     logWarn(`Chat relay error: ${(err as Error).message}`);
