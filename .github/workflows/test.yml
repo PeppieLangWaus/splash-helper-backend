@@ -27,13 +27,6 @@ jobs:
   deploy:
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    environment: Deployment
-    steps:
-      # Only queues the deployment: a green job does not mean the build in Coolify succeeded.
-      - env:
-          DEPLOY_URL: ${{ secrets.COOLIFY_DEPLOY_URL }}
-          TOKEN: ${{ secrets.COOLIFY_TOKEN }}
-          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
-        run: |
-          curl -X POST --fail-with-body --silent --show-error --max-time 30 -H "Authorization: Bearer $TOKEN" -H "X-Deploy-Key: $DEPLOY_KEY" "$DEPLOY_URL"
+    uses: PeppieLangWaus/splash-helper-workflows/.github/workflows/deploy.yml@b5e293204e1de6620173fd9b27b1d8e86b747284
+    # inherit is how the Deployment environment secrets reach our own SHA-pinned workflow.
+    secrets: inherit # nosemgrep: yaml.github-actions.security.secrets-inherit.secrets-inherit
