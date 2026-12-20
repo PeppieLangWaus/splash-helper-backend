@@ -11,7 +11,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
  * production data.
  *
  * Data is written to disk under .devdata/mongo (gitignored) instead of a
- * throwaway temp dir, so it survives restarts (including ts-node-dev
+ * throwaway temp dir, so it survives restarts (including tsx watch
  * respawns) — no more re-seeding a dev admin on every reload. To wipe it,
  * either delete .devdata/mongo or call POST /dev/reset while the server is
  * running (see src/routes/dev.ts), which the frontend dev view can wire a

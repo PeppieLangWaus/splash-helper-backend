@@ -10,7 +10,6 @@ import {
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import extractZip from 'extract-zip';
 
 /**
  * Renders an icon PNG for every named OSRS item and copies them into data/item-icons/, for
@@ -119,7 +118,10 @@ async function downloadCache(cache: Openrs2Cache, destDir: string): Promise<stri
     await pipeline(Readable.fromWeb(download.body as never), createWriteStream(zipPath));
   });
 
-  await extractZip(zipPath, { dir: destDir });
+  mkdirSync(destDir, { recursive: true });
+  // Windows has no unzip, but its bundled tar reads zip files (GNU tar on Linux does not).
+  if (process.platform === 'win32') execFileSync('tar', ['-xf', zipPath, '-C', destDir]);
+  else execFileSync('unzip', ['-oq', zipPath, '-d', destDir]);
   const cacheDir = path.join(destDir, 'cache');
   if (!existsSync(path.join(cacheDir, 'main_file_cache.dat2'))) {
     throw new Error(`Extracted cache not found at ${cacheDir}`);
