@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.7.2] - 2026-12-20
+### Changed
+- Updated development dependencies to clear the reported vulnerabilities; `npm run dev` now uses `tsx`, and the item-icon script uses the system `unzip`.
+
 ## [1.7.1] - 2026-12-19
 ### Added
 - Every 5xx response is now logged as `HTTP <status> <method> <path>`.
